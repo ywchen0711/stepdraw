@@ -1,0 +1,54 @@
+// 測試共用開頭
+import { createRequire } from 'module';
+const require = createRequire('C:/WulinBricks/package.json');
+const puppeteer = require('puppeteer-core'); const fs = require('fs'), path = require('path');
+const root = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Z]:)/, '$1')), '..');
+const shots = process.argv[2];
+const b = await puppeteer.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: 'new' });
+const page = await b.newPage(); await page.setViewport({ width: 1400, height: 860 });
+const errs = []; page.on('pageerror', e => errs.push(e.message)); page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+await page.setRequestInterception(true);
+page.on('request', r => { const u = new URL(r.url()); if (u.host !== 'local.test') return r.abort(); const f = path.join(root, decodeURIComponent(u.pathname === '/' ? '/index.html' : u.pathname));
+  const ext = path.extname(f); r.respond({ status: fs.existsSync(f) ? 200 : 404, contentType: { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg' }[ext] || 'application/octet-stream', body: fs.existsSync(f) ? fs.readFileSync(f) : '' }); });
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) process.exitCode = 1; };
+const shot = async n => { if (shots) await page.screenshot({ path: path.join(shots, n + '.png') }); };
+// 大廳縮圖 960×540：node tools/thumb.mjs 輸出路徑.png
+await page.setViewport({ width: 960, height: 540 });
+const ev = (f, ...a) => page.evaluate(f, ...a);
+await page.goto('http://local.test/index.html'); await wait(600);
+await ev(async () => {
+  document.body.innerHTML = '';
+  const box = document.createElement('div');
+  box.style.cssText = 'position:fixed;inset:0;background:#fbf7ef;font-family:"Microsoft JhengHei",sans-serif;overflow:hidden';
+  box.innerHTML = '<div style="position:absolute;left:34px;top:22px;font-size:46px;font-weight:900;color:#3a3129">✏️ 一步一步畫</div><div style="position:absolute;left:38px;top:86px;font-size:20px;color:#8a7d6e">輪廓 → 著色 → 細節，畫完還會動起來！</div>';
+  document.body.appendChild(box);
+  const d = SD.byId('cat'), steps = SD.flat(d), stops = [d.outline.length - 1, d.outline.length + d.color.length - 1, steps.length - 1];
+  ['① 輪廓', '② 著色', '③ 細節'].forEach((t, i) => {
+    const card = document.createElement('div');
+    card.style.cssText = 'position:absolute;left:' + (34 + i * 150) + 'px;top:140px;width:136px;background:#fff;border-radius:14px;box-shadow:0 2px 10px rgba(90,70,40,.15);padding:6px;text-align:center;font-weight:800;color:#e4572e;font-size:17px';
+    const svg = SD.mk('svg', { viewBox: '0 0 400 400', width: 124, height: 124 }); SD.paperBg(svg, true); SD.drawUpTo(svg, d, stops[i]);
+    card.appendChild(svg); card.appendChild(document.createTextNode(t)); box.appendChild(card);
+  });
+  const f = SD.byId('fish'), s2 = SD.flat(f), board = document.createElement('div');
+  board.style.cssText = 'position:absolute;left:34px;top:330px;width:200px;height:190px;background:#fff;border-radius:14px;box-shadow:0 2px 10px rgba(90,70,40,.15)';
+  const sv = SD.mk('svg', { viewBox: '0 0 400 400', width: 190, height: 190, style: 'margin:0 5px' }); SD.paperBg(sv, true); SD.drawUpTo(sv, f, 1);
+  board.appendChild(sv); box.appendChild(board);
+  const lab = document.createElement('div'); lab.style.cssText = 'position:absolute;left:250px;top:360px;width:230px;font-size:21px;line-height:1.6;color:#3a3129;font-weight:700';
+  lab.innerHTML = '🐾 動物　🌿 自然<br>🎩 名人　🚀 交通<br><span style="color:#8a7d6e;font-weight:400;font-size:17px">畫在紙上拍照，或在 iPad 上畫</span>'; box.appendChild(lab);
+  const svg = SD.finalSVG(SD.byId('bird'), false); svg.setAttribute('width', 512); svg.setAttribute('height', 512);
+  const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)], { type: 'image/svg+xml' }));
+  const im = new Image(); await new Promise(r => { im.onload = r; im.src = url; });
+  const art = document.createElement('canvas'); art.width = art.height = 512; art.getContext('2d').drawImage(im, 0, 0);
+  const cv = document.createElement('canvas'); cv.style.cssText = 'position:absolute;left:500px;top:120px;width:430px;height:242px;border-radius:16px;box-shadow:0 6px 24px rgba(0,0,0,.25)'; box.appendChild(cv);
+  SD.Anim(cv, SD.byId('bird'), art);
+  const cv2 = document.createElement('canvas'); cv2.style.cssText = 'position:absolute;left:560px;top:378px;width:330px;height:186px;border-radius:16px;box-shadow:0 6px 24px rgba(0,0,0,.25)'; box.appendChild(cv2);
+  const svg2 = SD.finalSVG(SD.byId('fish'), false); svg2.setAttribute('width', 512); svg2.setAttribute('height', 512);
+  const url2 = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg2)], { type: 'image/svg+xml' }));
+  const im2 = new Image(); await new Promise(r => { im2.onload = r; im2.src = url2; });
+  const art2 = document.createElement('canvas'); art2.width = art2.height = 512; art2.getContext('2d').drawImage(im2, 0, 0);
+  SD.Anim(cv2, SD.byId('fish'), art2);
+});
+await wait(2300);
+await page.screenshot({ path: process.argv[2], type: process.argv[2].endsWith('.jpg') ? 'jpeg' : 'png', quality: process.argv[2].endsWith('.jpg') ? 88 : undefined });
+await b.close();
